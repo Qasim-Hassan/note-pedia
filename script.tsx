@@ -67,6 +67,12 @@ type SimplifiedNotes ={
     updatedAt?: string
 }
 
+type NoteSortOption =
+    | "recently-updated"
+    | "newest-created"
+    | "title-ascending"
+    | "title-descending"
+
 type DeleteNoteProps ={
     onDelete: (id: string) => void
 }
@@ -386,14 +392,31 @@ function NoteList({availableTags, notes, updateTag, deleteTag}: NoteListp){
     const [selectedTags, setSelectedTags] = useState<Tag[]>([])
     const [title, setTitle] = useState("");
     const [showAllow, setShowAllow] = useState(false)
+    const [sortOption, setSortOption] = useLocalStorage<NoteSortOption>("NOTE_SORT", "recently-updated")
 
     const filterednotes = useMemo(()=>{
-        return notes.filter(note=> {
+        const matchingNotes = notes.filter(note=> {
             return (title ==="" || note.title.toLowerCase().includes(title.toLowerCase())) && (selectedTags.length === 0 || selectedTags.every(tag => (
                 note.tags.some(noteTag => noteTag.id === tag.id)
             )))
         })
-    }, [title, selectedTags, notes])
+        return [...matchingNotes].sort((a, b) => {
+            if (sortOption === "title-ascending"){
+                return a.title.localeCompare(b.title)
+            }
+            if (sortOption === "title-descending"){
+                return b.title.localeCompare(a.title)
+            }
+
+            const aDate = sortOption === "recently-updated"
+                ? a.updatedAt ?? a.createdAt
+                : a.createdAt
+            const bDate = sortOption === "recently-updated"
+                ? b.updatedAt ?? b.createdAt
+                : b.createdAt
+            return new Date(bDate).getTime() - new Date(aDate).getTime()
+        })
+    }, [title, selectedTags, notes, sortOption])
 
     return (
         <>
@@ -430,6 +453,20 @@ function NoteList({availableTags, notes, updateTag, deleteTag}: NoteListp){
                                 return {label: tag.label, id: tag.value}
                             }))}}
                             isMulti />
+                        </Form.Group>
+                    </Col>
+                    <Col xs={12} md={3} lg={2}>
+                        <Form.Group controlId="sort">
+                            <Form.Label>Sort</Form.Label>
+                            <Form.Select
+                                value={sortOption}
+                                onChange={(event) => setSortOption(event.target.value as NoteSortOption)}
+                            >
+                                <option value="recently-updated">Recently updated</option>
+                                <option value="newest-created">Newest created</option>
+                                <option value="title-ascending">Title: A-Z</option>
+                                <option value="title-descending">Title: Z-A</option>
+                            </Form.Select>
                         </Form.Group>
                     </Col>
                 </Row>
